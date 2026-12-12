@@ -1,4 +1,4 @@
-# Evil Mobile Layout
+# FNF Mobile UI for PC
 
 The Friday Night Funkin' mobile "Arrows" layout, on desktop V-Slice.
 
@@ -8,7 +8,7 @@ The Friday Night Funkin' mobile "Arrows" layout, on desktop V-Slice.
 - Keyboard controls, no touch zones
 
 ## Install
-Download this repo (Code, then Download ZIP), unzip it, rename the folder to `MobileLayout`, and put it in your game's `mods` folder.
+Download `MobileLayout.zip` from Releases and unzip it into your game's `mods` folder.
 
 Made for Friday Night Funkin' 0.8.x. It restores your scroll setting when you leave a song; if you close the game mid-song, check that option.
 
