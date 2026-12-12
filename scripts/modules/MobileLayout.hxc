@@ -1,0 +1,56 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.Preferences;
+import flixel.FlxG;
+
+class MobileLayout extends Module
+{
+  var oldDownscroll = null;
+
+  public function new()
+  {
+    super('mabel-mobile-layout');
+  }
+
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+    var game = PlayState.instance;
+    if (game == null) return;
+
+    // Mobile Arrows mode is always downscroll
+    if (oldDownscroll == null) oldDownscroll = Preferences.downscroll;
+    Preferences.downscroll = true;
+
+    // Player: big, spread out, bottom center (same numbers as initNoteHitbox at 16:9)
+    var player = game.playerStrumline;
+    player.strumlineScale.set(1.097, 1.097);
+    player.setNoteSpacing(1.575);
+    var first = player.getByDirection(0);
+    var last = player.getByDirection(3);
+    player.x += FlxG.width / 2 - ((first.x + last.x) / 2 + 52);
+    player.y = FlxG.height - 200;
+
+    // Opponent: tiny, top left, notes hidden
+    var opponent = game.opponentStrumline;
+    opponent.enterMiniMode(0.4);
+    opponent.x = 18;
+    opponent.y = 7;
+
+    // Health bar and score go to the top
+    game.healthBarBG.y = FlxG.height * 0.1;
+    game.healthBar.y = game.healthBarBG.y + 4;
+    game.scoreText.y = game.healthBarBG.y + 30;
+  }
+
+  // Put your scroll setting back once you leave the song
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    if (oldDownscroll != null && PlayState.instance == null)
+    {
+      Preferences.downscroll = oldDownscroll;
+      oldDownscroll = null;
+    }
+  }
+}

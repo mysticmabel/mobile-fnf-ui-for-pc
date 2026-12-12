@@ -1,0 +1,8 @@
+{
+  "title": "Evil Mobile Layout",
+  "description": "The mobile Arrows layout, on desktop.",
+  "contributors": [{ "name": "Mabel" }],
+  "api_version": "0.8.0",
+  "mod_version": "1.0.0",
+  "license": "MIT"
+}
