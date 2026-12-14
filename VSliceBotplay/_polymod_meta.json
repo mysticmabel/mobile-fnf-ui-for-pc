@@ -1,0 +1,8 @@
+{
+  "title": "VSliceBotplay",
+  "description": "Hits everything Sick. Scores are shown but never saved or submitted.",
+  "contributors": [{ "name": "Mabel" }],
+  "api_version": "0.8.0",
+  "mod_version": "0.1.0",
+  "license": "MIT"
+}

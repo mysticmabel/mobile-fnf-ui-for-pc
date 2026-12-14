@@ -1,16 +1,8 @@
-# FNF Mobile UI for PC
+# FNF mods or ideas
 
-The Friday Night Funkin' mobile "Arrows" layout, on desktop V-Slice.
+Mods for Friday Night Funkin' (V-Slice 0.8.x).
 
-- Big, spread-out player strums at the bottom center (forced downscroll)
-- Tiny opponent strumline at the top left, notes hidden
-- Health bar and score at the top
-- Keyboard controls, no touch zones
+- [FNF Mobile UI for PC](MobileLayout): the mobile Arrows layout on desktop (v1.1.2)
+- [VSliceBotplay](VSliceBotplay): botplay with hurt-note and dodge handling (v0.1.0)
 
-## Install
-Download `MobileLayout.zip` from Releases and unzip it into your game's `mods` folder.
-
-Made for Friday Night Funkin' 0.8.x. It restores your scroll setting when you leave a song; if you close the game mid-song, check that option.
-
-## Credits
-Idea and testing by Mabel. Code written with AI (Claude).
+Code written with AI (Claude).

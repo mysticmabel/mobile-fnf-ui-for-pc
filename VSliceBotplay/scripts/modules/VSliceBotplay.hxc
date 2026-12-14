@@ -1,0 +1,206 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.play.notes.Strumline;
+import funkin.Conductor;
+import funkin.save.Save;
+import funkin.modding.module.ModuleHandler;
+import flixel.input.keyboard.FlxKey;
+import funkin.input.PreciseInputManager;
+import openfl.events.KeyboardEvent;
+import flixel.FlxG;
+
+class VSliceBotplay extends Module
+{
+  // EDIT THESE to fit a mod. A note/event counts if its name contains one of these words.
+  var hurtWords = ['hurt', 'death', 'mine', 'bomb', 'kill', 'poison', 'damage'];
+  var dodgeWords = ['dodge', 'space'];
+
+  // Note kinds that lowered health when hit. Kept until the game closes or reloads mods.
+  var learned = [];
+  var held = [];
+  var spaceTime = 0.0;
+  var spaceCode = 32;
+  var sawTimes = [];
+  var sawDone = [];
+
+  public function new()
+  {
+    super('vslice-botplay');
+  }
+
+  function matches(name, words)
+  {
+    if (name == null) return false;
+    var lower = name.toLowerCase();
+    for (word in words)
+      if (lower.indexOf(word) != -1) return true;
+    return false;
+  }
+
+  function isHurt(kind)
+  {
+    return kind != null && (learned.indexOf(kind) != -1 || matches(kind, hurtWords));
+  }
+
+  function pressKeyCode(code)
+  {
+    spaceCode = code;
+    FlxG.stage.dispatchEvent(new KeyboardEvent('keyDown', true, false, code, code));
+    spaceTime = 0.1;
+  }
+
+  // Space, or whatever Vs Vamp's space key is bound to
+  function pressSpace()
+  {
+    var code = 32;
+    var bind = Save.instance.modOptions.get('vampKey');
+    if (bind != null && FlxKey.fromString(bind) != FlxKey.NONE) code = FlxKey.fromString(bind);
+    pressKeyCode(code);
+  }
+
+  // QT Rewired sawblades: dodge at the event's own hit time, and never take the hit
+  function dodgeSawblades()
+  {
+    var saws = ModuleHandler.getModule('SawbladeAndDodgeModule');
+    if (saws == null) return;
+    saws.canDie = false;
+    if (saws.activeEvent == null) return;
+
+    var target = saws.activeEvent.hitTime;
+    var known = false;
+    for (time in sawTimes.concat(sawDone))
+      if (Math.abs(time - target) < 100) known = true;
+    if (!known && target > Conductor.instance.songPosition - 100) sawTimes.push(target);
+
+    for (time in sawTimes.copy())
+    {
+      if (Conductor.instance.songPosition >= time - 10)
+      {
+        sawTimes.remove(time);
+        sawDone.push(time);
+        var keys = Save.instance.modOptions.get('qt-rewiredDodgeKey');
+        pressKeyCode(keys != null ? keys[0] : 32);
+      }
+    }
+  }
+
+  // Never save or submit a botted score (no local highscore, Newgrounds entry or medals)
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+    held = [];
+    sawTimes = [];
+    sawDone = [];
+    var game = PlayState.instance;
+    if (game != null && game.currentSong != null) game.currentSong.validScore = false;
+  }
+
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    if (spaceTime > 0)
+    {
+      spaceTime -= event.elapsed;
+      if (spaceTime <= 0) FlxG.stage.dispatchEvent(new KeyboardEvent('keyUp', true, false, spaceCode, spaceCode));
+    }
+
+    var game = PlayState.instance;
+    if (game == null || game.playerStrumline == null || game.isInCutscene) return;
+
+    dodgeSawblades();
+    playStrumline(game, game.playerStrumline, true);
+
+    // Extra player strumlines that other mods add to the song
+    for (member in game.members)
+    {
+      if (member != null && Std.isOfType(member, Strumline) && member != game.playerStrumline && member != game.opponentStrumline && member.isPlayer)
+        playStrumline(game, member, false);
+    }
+
+    releaseKeys(event.elapsed);
+  }
+
+  function playStrumline(game, strumline, scored)
+  {
+    var now = Conductor.instance.songPosition;
+    var due = [];
+    for (note in strumline.notes.members)
+    {
+      if (note != null && note.alive && !note.hasBeenHit && !note.hasMissed && note.noteData != null && now >= note.noteData.time - 5
+        && !isHurt(note.kind)) due.push(note);
+    }
+
+    for (note in due)
+    {
+      var dir = note.direction;
+      var hold = note.holdNoteSprite;
+      if (matches(note.kind, dodgeWords)) pressSpace();
+
+      strumline.pressKey(dir, -999);
+      var kind = note.kind;
+      var healthBefore = game.health;
+      if (scored)
+        game.goodNoteHit(note, {noteDirection: dir, timestamp: PreciseInputManager.getCurrentTimestamp(), keyCode: -999});
+      else
+        strumline.hitNote(note);
+      if (kind != null && game.health < healthBefore && learned.indexOf(kind) == -1) learned.push(kind);
+      strumline.playConfirm(dir);
+
+      held.push({strumline: strumline, dir: dir, hold: hold, time: 0.1});
+    }
+  }
+
+  // Let go of a key once its tap or hold is over
+  function releaseKeys(elapsed)
+  {
+    var still = [];
+    for (key in held)
+    {
+      key.time -= elapsed;
+      var holding = key.hold != null && key.hold.alive && key.hold.sustainLength > 0;
+      // Keep the character singing for the whole hold note
+      if (holding && !key.hold.missedNote)
+      {
+        var stage = PlayState.instance.currentStage;
+        var bf = stage != null ? stage.getBoyfriend() : null;
+        if (bf != null && bf.isSinging()) bf.holdTimer = 0;
+      }
+
+      if (holding || key.time > 0)
+      {
+        still.push(key);
+      }
+      else
+      {
+        key.strumline.releaseKey(key.dir, -999);
+        if (!key.strumline.isKeyHeld(key.dir)) key.strumline.playStatic(key.dir);
+      }
+    }
+    held = still;
+  }
+
+  // Dodged hurt notes are not misses
+  override function onNoteMiss(event)
+  {
+    super.onNoteMiss(event);
+    if (isHurt(event.note.kind))
+    {
+      event.note.handledMiss = true;
+      event.cancelEvent();
+    }
+  }
+
+  // Your own stray key presses can't cost you anything
+  override function onNoteGhostMiss(event)
+  {
+    super.onNoteGhostMiss(event);
+    event.cancelEvent();
+  }
+
+  override function onSongEvent(event)
+  {
+    super.onSongEvent(event);
+    if (matches(event.eventData.eventKind, dodgeWords)) pressSpace();
+  }
+}

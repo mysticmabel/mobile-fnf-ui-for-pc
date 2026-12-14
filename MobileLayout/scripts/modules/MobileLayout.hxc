@@ -1,0 +1,118 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.Preferences;
+import funkin.modding.module.ModuleHandler;
+import flixel.FlxG;
+import flixel.tweens.FlxTween;
+
+class MobileLayout extends Module
+{
+  var oldDownscroll = null;
+  var spaceX = null;
+  var spaceY = null;
+
+  public function new()
+  {
+    super('mabel-mobile-layout');
+  }
+
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+    var game = PlayState.instance;
+    if (game == null) return;
+
+    spaceX = null;
+
+    // Mobile Arrows mode is always downscroll
+    if (oldDownscroll == null) oldDownscroll = Preferences.downscroll;
+    Preferences.downscroll = true;
+
+    // Player: big, spread out, bottom center (same numbers as initNoteHitbox at 16:9)
+    var player = game.playerStrumline;
+    player.strumlineScale.set(1.097, 1.097);
+    stopFadeIn(player);
+    player.y = 540;
+    player.setNoteSpacing(1.575);
+    // Vs Vamp: keep the gap in the middle for the space key
+    var vamp = vampModule();
+    if (vamp != null)
+    {
+      var arrows = player.strumlineNotes.members;
+      arrows[0].x -= vamp.xOffset;
+      arrows[1].x -= vamp.xOffset;
+      arrows[2].x += vamp.xOffset;
+      arrows[3].x += vamp.xOffset;
+    }
+
+    var first = player.getByDirection(0);
+    var last = player.getByDirection(3);
+    player.x += FlxG.width / 2 - ((first.x + last.x) / 2 + 80);
+
+    // Opponent: tiny, top left, notes hidden
+    var opponent = game.opponentStrumline;
+    stopFadeIn(opponent);
+    opponent.x = 18;
+    opponent.y = 7;
+    opponent.enterMiniMode(0.4);
+
+    // Health bar and score go to the top
+    game.healthBarBG.y = FlxG.height * 0.1;
+    game.healthBar.y = game.healthBarBG.y + 4;
+    game.scoreText.y = game.healthBarBG.y + 30;
+  }
+
+  // The fade-in animation would drag the arrows back to their old height
+  function stopFadeIn(strumline)
+  {
+    for (arrow in strumline.strumlineNotes.members)
+    {
+      FlxTween.cancelTweensOf(arrow);
+      arrow.alpha = 1;
+    }
+  }
+
+  // Vs Vamp's space key module, only when the current song uses it
+  function vampModule()
+  {
+    var vamp = ModuleHandler.getModule('MiddleNote');
+    if (vamp == null || !vamp.hasNote || vamp.initializedFor != PlayState.instance) return null;
+    return vamp;
+  }
+
+  // Every frame, because Vs Vamp tweens its space strum into place
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+    var game = PlayState.instance;
+    if (game == null || oldDownscroll == null) return;
+
+    var vamp = vampModule();
+    if (vamp == null || vamp.spaceStrum == null) return;
+
+    var arrow = game.playerStrumline.getByDirection(1);
+    var strum = vamp.spaceStrum;
+    // Measure once from the idle art: the pressed frames are a different size
+    if (spaceX == null)
+    {
+      if (strum.animation.name != 'static') return;
+      spaceX = FlxG.width / 2 - strum.width / 2;
+      spaceY = arrow.y + 80 - strum.height / 2;
+    }
+    strum.x = spaceX;
+    strum.y = spaceY;
+    for (note in vamp.spaceNotes)
+      note.x = FlxG.width / 2 - note.width / 2;
+  }
+
+  // Put your scroll setting back once you leave the song
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    if (oldDownscroll != null && PlayState.instance == null)
+    {
+      Preferences.downscroll = oldDownscroll;
+      oldDownscroll = null;
+    }
+  }
+}
